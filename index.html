@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบเช็คชื่อคนงาน</title>
+
+<style>
+body {
+  font-family: sans-serif;
+  background: #f2f4f7;
+  padding: 10px;
+}
+
+.container {
+  background: #fff;
+  border-radius: 20px;
+  padding: 15px;
+  max-width: 420px;
+  margin: auto;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+}
+
+.name {
+  font-size: 22px;
+  font-weight: bold;
+  border-bottom: 2px solid #4aa3ff;
+  width: 65%;
+}
+
+.wage input {
+  width: 80px;
+  font-size: 18px;
+  text-align: right;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.day {
+  padding: 10px;
+  text-align: center;
+  border-radius: 10px;
+  background: #e5e7eb;
+  cursor: pointer;
+}
+
+.day.active { background: #4aa3ff; color: white; }
+.day.half { background: #facc15; }
+
+.summary {
+  margin-top: 15px;
+  background: #f7f7f7;
+  border-radius: 15px;
+  padding: 12px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  margin: 5px 0;
+}
+
+.blue { color: #007bff; }
+.green { color: #16a34a; font-weight: bold; }
+.red { color: #ef4444; }
+
+input {
+  padding: 8px;
+  margin-top: 5px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+}
+
+.btn {
+  padding: 10px;
+  border-radius: 10px;
+  background: #ddd;
+  text-align: center;
+  margin-top: 5px;
+  cursor: pointer;
+}
+
+.add { background: #007bff; color: white; }
+.delete { background: #ef4444; color: white; }
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.small {
+  font-size: 13px;
+  color: #666;
+}
+</style>
+</head>
+
+<body>
+
+<div id="app"></div>
+
+<script>
+let workers = JSON.parse(localStorage.getItem("workers")) || [
+  {name:"นายเอ", wage:400, advance:[], days:{}, month:"มกราคม"}
+];
+
+workers = workers.map(w => ({
+  ...w,
+  advance: Array.isArray(w.advance) ? w.advance : []
+}));
+
+let current = 0;
+
+function save(){
+  localStorage.setItem("workers", JSON.stringify(workers));
+}
+
+function render(){
+  const w = workers[current];
+
+  let daysHTML = "";
+
+  for(let i=1;i<=31;i++){
+    let cls = "";
+
+    if(w.days[i] === 1) cls = "active";
+    if(w.days[i] === 0.5) cls = "half";
+
+    daysHTML += `<div class="day ${cls}" onclick="toggleDay(${i})">${i}</div>`;
+  }
+
+  let totalDays = 0;
+  for(let d in w.days){
+    totalDays += w.days[d];
+  }
+
+  const total = totalDays * w.wage;
+  const advanceTotal = (w.advance || []).reduce((a,b)=>a+b,0);
+  const final = total - advanceTotal;
+
+  let advanceHTML = (w.advance || []).map((v,i)=>
+    `<div style="display:flex;justify-content:space-between;">
+      <div>• ${v} บาท</div>
+      <div style="color:red;cursor:pointer;" onclick="deleteAdvance(${i})">❌</div>
+    </div>`
+  ).join("");
+
+  document.getElementById("app").innerHTML = `
+    <div class="container">
+
+      <div class="header">
+        <div class="name" contenteditable oninput="updateName(this.innerText)">
+          ${w.name}
+        </div>
+
+        <div class="wage">
+          ค่าแรง/วัน<br>
+          <input type="number" value="${w.wage}" onchange="updateWage(this.value)">
+        </div>
+      </div>
+
+      <div>
+        เดือน:
+        <input type="text" value="${w.month}" onchange="updateMonth(this.value)">
+      </div>
+
+      <div class="days">${daysHTML}</div>
+
+      <div class="summary">
+
+        <div class="row">
+          <div>วันทำงาน</div>
+          <div>${totalDays} วัน</div>
+        </div>
+
+        <div class="row">
+          <div>รายได้รวม</div>
+          <div class="blue">${total.toLocaleString()} ฿</div>
+        </div>
+
+        <hr>
+
+        <b>เงินเบิก</b>
+        ${advanceHTML || "<div class='small'>ไม่มีการเบิก</div>"}
+
+        <div class="btn add" onclick="addAdvance()">+ เพิ่มเบิกเงิน</div>
+
+        <hr>
+
+        <div class="row">
+          <div>รวมเบิก</div>
+          <div class="red">${advanceTotal.toLocaleString()} ฿</div>
+        </div>
+
+        <div class="row">
+          <div>เงินสุทธิ</div>
+          <div class="green">${final.toLocaleString()} ฿</div>
+        </div>
+
+      </div>
+
+      <div class="nav">
+        <div class="btn" onclick="prevWorker()">◀</div>
+        <div>${current+1} / ${workers.length}</div>
+        <div class="btn" onclick="nextWorker()">▶</div>
+      </div>
+
+      <div class="btn delete" onclick="deleteWorker()">ลบคนนี้</div>
+      <div class="btn add" onclick="addWorker()">+ เพิ่มคน</div>
+
+    </div>
+  `;
+}
+
+// 🔥 delete advance (ที่หายไป)
+function deleteAdvance(index){
+  if(!confirm("ลบรายการนี้?")) return;
+  workers[current].advance.splice(index,1);
+  save();
+  render();
+}
+
+// toggle วัน
+function toggleDay(d){
+  const w = workers[current];
+
+  const now = w.days[d] || 0;
+
+  let next = now === 0 ? 1 : now === 1 ? 0.5 : 0;
+
+  if(next === 0) delete w.days[d];
+  else w.days[d] = next;
+
+  save();
+  render();
+}
+
+// เบิกเงิน
+function addAdvance(){
+  let v = prompt("ใส่ยอดเบิก");
+  if(v === null) return;
+
+  v = Number(v);
+  if(isNaN(v) || v <= 0) return alert("ใส่ตัวเลข");
+
+  workers[current].advance.push(v);
+  save();
+  render();
+}
+
+// update
+function updateName(v){ workers[current].name = v; save(); }
+function updateWage(v){ workers[current].wage = Number(v); save(); render(); }
+function updateMonth(v){ workers[current].month = v; save(); }
+
+// เลื่อนคน
+function nextWorker(){
+  if(current < workers.length - 1) current++;
+  render();
+}
+
+function prevWorker(){
+  if(current > 0) current--;
+  render();
+}
+
+// เพิ่ม/ลบคน
+function addWorker(){
+  workers.push({name:"คนใหม่", wage:400, advance:[], days:{}, month:""});
+  current = workers.length - 1;
+  save();
+  render();
+}
+
+function deleteWorker(){
+  if(workers.length === 1) return alert("ต้องมีอย่างน้อย 1 คน");
+
+  if(confirm("ลบคนนี้?")){
+    workers.splice(current,1);
+    current = 0;
+    save();
+    render();
+  }
+}
+
+render();
+</script>
+
+</body>
+</html>
